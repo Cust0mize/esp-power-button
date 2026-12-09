@@ -13,6 +13,7 @@ P.S. I intentionally ignore the (good!) option with a wifi smart power socket an
 - Press button API endpoint: `espkvm.local/power` (POST request, e.g. `curl -X POST http://espkvm.local/power`)
 - Long press button: `espkvm.local/power?push=long` (POST request)
 - Quick health state and uptime `espkvm.local/hz`
+- Wi-Fi OTA firmware updates via Web UI (`http://espkvm.local/update`) and `ArduinoOTA` (port 8266)
 - Powered by USB or 5V (e.g. unused USB pins on motherboard)
 
 ## Schematics
@@ -22,9 +23,25 @@ P.S. I intentionally ignore the (good!) option with a wifi smart power socket an
 ## Configuration
 
 - Build and flash with Arduino IDE
-- Specify `WIFI_SSID` and `WIFI_PASS` in `secrets.h`
+- Specify `WIFI_SSID` and `WIFI_PASS` in `secrets.h` (optionally define `OTA_PASS` to protect OTA updates)
 - Potentially change the `HOSTNAME` in the main file
 - Comment `DEBUG` to remove Serial trace and use D5 pin for pressing (should be connected to optocoupler), otherwise integrated LED is used instead.
+
+## Wi-Fi OTA updates
+
+After the initial flash over USB, the board can be updated over Wi-Fi in two ways:
+
+1. **Web UI / HTTP (`/update`)**:
+   - Open `http://espkvm.local/update` in a browser (or via the link in the `Advanced` section) and upload the compiled `.bin` file.
+   - Or upload from CLI:
+     ```bash
+     curl -F "firmware=@.build/out/wemos-kvm.ino.bin" http://espkvm.local/update
+     ```
+2. **ArduinoOTA (network port 8266)**:
+   - Select the `espkvm` network port in Arduino IDE, or upload via `arduino-cli` / `espota.py`:
+     ```bash
+     arduino-cli upload --fqbn esp8266:esp8266:d1_mini --protocol network -p espkvm.local --upload-field password= --input-dir .build/out
+     ```
 
 ## Mikrotik script
 

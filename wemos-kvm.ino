@@ -4,10 +4,12 @@
 
 #include <ESP8266WiFi.h>
 #include <ESP8266WebServer.h>
+#include <ESP8266HTTPUpdateServer.h>
 #include <ESP8266mDNS.h>
+#include <ArduinoOTA.h>
 #include <StreamString.h>
 #include "htmls.h"
-#include "secrets.h" // WIFI_SSID, WIFI_PASS ...
+#include "secrets.h" // WIFI_SSID, WIFI_PASS, optional OTA_PASS ...
 
 // #define DEBUG
 
@@ -26,6 +28,7 @@
 
 static const char* HOSTNAME = "espkvm";
 ESP8266WebServer server(80);
+ESP8266HTTPUpdateServer httpUpdater;
 
 int revState(int state) { return state == LOW ? HIGH : LOW; }
 
@@ -130,8 +133,9 @@ void setup_io() {
 void setup_wifi() {
   TRACE("Connecting to %s", WIFI_SSID);
 
+  WiFi.mode(WIFI_STA);
+  WiFi.hostname(HOSTNAME);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
-  WiFi.setHostname(HOSTNAME);
 
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);
@@ -142,6 +146,29 @@ void setup_wifi() {
   TRACE("WiFi connected: %s\n", WIFI_SSID);
   TRACE("IP address: %s\n", WiFi.localIP().toString().c_str());
   TRACE("Gateway: %s\n", WiFi.gatewayIP().toString().c_str());
+}
+
+void setup_ota() {
+  ArduinoOTA.setHostname(HOSTNAME);
+  #ifdef OTA_PASS
+  ArduinoOTA.setPassword(OTA_PASS);
+  #endif
+
+  ArduinoOTA.onStart([]() {
+    TRACE("OTA update started\n");
+  });
+  ArduinoOTA.onEnd([]() {
+    TRACE("\nOTA update finished\n");
+  });
+  ArduinoOTA.onProgress([](unsigned int progress, unsigned int total) {
+    TRACE("OTA progress: %u%%\r", (progress * 100) / total);
+  });
+  ArduinoOTA.onError([](ota_error_t error) {
+    TRACE("OTA error[%u]\n", error);
+  });
+
+  ArduinoOTA.begin(false);
+  TRACE("ArduinoOTA ready\n");
 }
 
 void setup_web_server() {
@@ -159,14 +186,26 @@ void setup_web_server() {
   server.on(F("/"), HTTP_GET, handleRoot);
   server.on(F("/hz"), HTTP_GET, handleHZ);
   server.on(F("/power"), HTTP_POST, handlePush);
-  server.onNotFound(handleNotFound);  
+  server.onNotFound(handleNotFound);
+
+  #ifdef OTA_PASS
+  httpUpdater.setup(&server, F("/update"), F("admin"), OTA_PASS);
+  #else
+  httpUpdater.setup(&server, F("/update"));
+  #endif
+
   server.begin();
 }
 
 void setup_mdns() {
-  if (MDNS.begin(HOSTNAME)) { 
+  if (MDNS.begin(HOSTNAME)) {
     TRACE(PSTR("MDNS responder started\n"));
     MDNS.addService(F("http"), F("tcp"), 80);
+    #ifdef OTA_PASS
+    MDNS.enableArduino(8266, true);
+    #else
+    MDNS.enableArduino(8266, false);
+    #endif
   }
 }
 
@@ -185,13 +224,15 @@ void traceHeartbeat() {
  */
 
 void setup() {
-  setup_io();  
-  setup_wifi();  
-  setup_mdns();  
+  setup_io();
+  setup_wifi();
+  setup_ota();
+  setup_mdns();
   setup_web_server();
 }
 
 void loop() {
+  ArduinoOTA.handle();
   MDNS.update();
   server.handleClient();
 

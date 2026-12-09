@@ -103,6 +103,7 @@ static const char* index_page = R"=====(
         <h2>Advanced</h2>
         <ul>
           <li>Do <a href='#' onclick="pressPowerLong()">long press</a></li>
+          <li><a href='/update'>Firmware update (OTA)</a></li>
         </ul>
       </div>
     </div>

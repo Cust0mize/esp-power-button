@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="490" viewBox="0 0 1120 490" role="img" aria-labelledby="title description">
+  <title id="title">Подключение ESP8266 к кнопке питания ПК</title>
+  <desc id="description">D5 через 330 Ом к выводу 1 PC817C, вывод 2 к GND ESP. Вывод 4 через 330 Ом к PWRBTN#, вывод 3 к GND материнской платы. Кнопка корпуса подключена параллельно выходу модуля. Питание ESP от отдельного USB-адаптера 5 В.</desc>
+  <style>
+    text { font-family: "Segoe UI", Arial, sans-serif; fill: #172436; font-size: 19px }
+    .title { font-size: 30px; font-weight: 700 }
+    .label { font-weight: 650 }
+    .small { font-size: 17px }
+    .note { font-size: 18px; fill: #415368 }
+    .wire { fill: none; stroke: #25364c; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round }
+    .input { stroke: #126959 }
+    .output { stroke: #235894 }
+  </style>
+  <rect width="1120" height="490" rx="18" fill="#ffffff"/>
+  <rect x="1" y="1" width="1118" height="488" rx="17" fill="none" stroke="#c9d4df" stroke-width="2"/>
+  <text class="title" x="35" y="53">ESP8266 → кнопка питания ПК</text>
+
+  <rect x="35" y="102" width="230" height="58" rx="8" fill="#eaf7f2" stroke="#9bcfbe"/>
+  <text class="small label" x="150" y="127" text-anchor="middle">Отдельный USB-адаптер</text>
+  <text class="small" x="150" y="149" text-anchor="middle">5 В</text>
+  <path class="wire input" d="M150 161 V186"/>
+  <text class="small" x="162" y="180">USB-C</text>
+
+  <rect x="35" y="187" width="230" height="153" rx="10" fill="#eaf7f2" stroke="#9bcfbe"/>
+  <text class="label" x="52" y="224">D1 Mini</text>
+  <text class="small" x="52" y="248">ESP8266</text>
+  <text class="label" x="251" y="251" text-anchor="end">D5</text>
+  <text x="251" y="308" text-anchor="end">GND</text>
+
+  <rect x="420" y="187" width="260" height="153" rx="10" fill="#f3f5f8" stroke="#a8b7c8"/>
+  <text class="label" x="550" y="218" text-anchor="middle">PC817C</text>
+  <text class="small label" x="430" y="239">1</text>
+  <text class="small label" x="430" y="325">2</text>
+  <text class="small label" x="659" y="239">4</text>
+  <text class="small label" x="659" y="325">3</text>
+  <path class="wire input" d="M265 245 H303 M377 245 H420 H490 V261 M490 267 V302 H265"/>
+  <rect x="303" y="237" width="74" height="16" fill="#ffffff" stroke="#126959" stroke-width="3"/>
+  <text class="small label" x="340" y="226" text-anchor="middle">330 Ом</text>
+  <path d="M480 255 H500 L490 270 Z" fill="#126959"/>
+  <path class="wire input" d="M480 271 H500"/>
+  <path d="M504 260 L529 254 M505 271 L530 265" fill="none" stroke="#126959" stroke-width="2"/>
+  <path d="M529 254 l-8 -3 l2 8 z M530 265 l-8 -3 l2 8 z" fill="#126959"/>
+  <path d="M550 234 V314" fill="none" stroke="#a8b7c8" stroke-width="2" stroke-dasharray="4 5"/>
+  <path class="wire output" d="M680 245 H611 L586 267 M586 281 L611 302 H680 M586 260 V288"/>
+  <path d="M610 301 l-12 -2 l6 -7 z" fill="#235894"/>
+
+  <rect x="880" y="187" width="205" height="153" rx="10" fill="#edf4fb" stroke="#aac4df"/>
+  <text class="label" x="895" y="217">Материнская плата</text>
+  <text class="small label" x="895" y="251">PWRBTN#</text>
+  <text class="small" x="895" y="308">GND контакта PWR_SW</text>
+  <path class="wire output" d="M680 245 H717 M791 245 H880 M680 302 H880"/>
+  <rect x="717" y="237" width="74" height="16" fill="#ffffff" stroke="#235894" stroke-width="3"/>
+  <text class="small label" x="754" y="226" text-anchor="middle">330 Ом</text>
+
+  <path class="wire output" d="M849 245 V264 M849 284 V302 M840 262 V286 M830 274 H840"/>
+  <circle cx="849" cy="245" r="4.5" fill="#235894"/>
+  <circle cx="849" cy="302" r="4.5" fill="#235894"/>
+  <circle cx="849" cy="264" r="4" fill="#ffffff" stroke="#235894" stroke-width="2.5"/>
+  <circle cx="849" cy="284" r="4" fill="#ffffff" stroke="#235894" stroke-width="2.5"/>
+  <path d="M849 312 V357" stroke="#8795a4" stroke-width="1.5" stroke-dasharray="3 4"/>
+  <text class="small" x="849" y="381" text-anchor="middle">Штатная кнопка корпуса</text>
+
+  <text class="note" x="35" y="451">Два резистора по 330 Ом. Земля ESP и земля материнской платы на схеме раздельные.</text>
+</svg>

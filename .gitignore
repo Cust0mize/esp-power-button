@@ -1,2 +1,4 @@
 refs/
 secrets.h
+.tools/
+.build/

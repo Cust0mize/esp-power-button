@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="740" viewBox="0 0 1160 740" role="img" aria-labelledby="title">
+<title id="title">ESP8266 — кнопка питания ПК с питанием от ATX</title>
+<style>
+text{font-family:"Segoe UI",Arial,sans-serif;fill:#16263b;font-size:19px}
+h1{font-size:38px}.title{font-size:38px;font-weight:700}.section{font-size:26px;font-weight:700}
+.name{font-size:23px;font-weight:700}.pin{font-size:21px;font-weight:650}.sub{fill:#4a5e75;font-size:17px}
+.panel{fill:white;stroke:#dbe4ef;stroke-width:2}.box{fill:#f1f5fa;stroke:#c0cddd;stroke-width:2}
+.wire{fill:none;stroke-width:4;stroke-linecap:round}.v{stroke:#7740af}.g{stroke:#52677f}.s{stroke:#087988}
+</style>
+<rect width="1160" height="740" rx="22" fill="#ecf1f7"/>
+<text class="title" x="48" y="62">ESP8266 → кнопка питания ПК</text>
+<text class="sub" x="50" y="93">Монтажная схема · D1 Mini · PC817C · питание от дежурной линии ATX</text>
+
+<rect class="panel" x="34" y="121" width="1092" height="235" rx="17"/>
+<text class="section" x="61" y="161">Питание от ATX</text>
+<text class="sub" x="1067" y="161" text-anchor="end">Отдельная ветка от проходного удлинителя</text>
+<rect class="box" x="64" y="181" width="276" height="146" rx="10"/>
+<rect class="box" x="823" y="181" width="270" height="146" rx="10"/>
+<text class="name" x="81" y="213">ATX 24 pin</text>
+<text class="pin" x="322" y="261" text-anchor="end">+5VSB · пин 9</text>
+<text class="pin" x="322" y="307" text-anchor="end">COM · пин 7</text>
+<text class="name" x="841" y="213">D1 Mini</text>
+<text class="pin" x="841" y="261">5V</text>
+<text class="pin" x="841" y="307">GND</text>
+<path class="wire v" d="M340 254 H388 M563 254 H823"/>
+<path class="wire g" d="M340 300 H823"/>
+<rect x="388" y="234" width="175" height="40" rx="8" fill="#f3eafd" stroke="#7740af" stroke-width="2"/>
+<text class="pin" x="475" y="261" text-anchor="middle" fill="#593288">F1 · 0,5 А</text>
+<text class="sub" x="475" y="224" text-anchor="middle">Держатель 5×20 мм</text>
+
+<rect class="panel" x="34" y="376" width="1092" height="298" rx="17"/>
+<text class="section" x="61" y="416">Управление кнопкой</text>
+<rect class="box" x="64" y="438" width="214" height="157" rx="10"/>
+<rect class="box" x="881" y="438" width="212" height="157" rx="10"/>
+<text class="name" x="80" y="472">D1 Mini</text>
+<text class="pin" x="260" y="522" text-anchor="end">D5</text>
+<text class="pin" x="260" y="567" text-anchor="end">GND</text>
+<text class="name" x="898" y="472">PWR_SW</text>
+<text class="pin" x="898" y="522">PWRBTN#</text>
+<text class="pin" x="898" y="567">GND</text>
+
+<text class="name" x="580" y="468" text-anchor="middle">PC817C</text>
+<rect x="511" y="480" width="138" height="111" rx="12" fill="#21324b"/>
+<path d="M566 480 A14 14 0 0 0 594 480" fill="#fff"/>
+<circle cx="533" cy="498" r="4" fill="#f9cb73"/>
+<path class="wire s" d="M278 515 H328 M438 515 H511 M649 515 H722 M832 515 H881"/>
+<path class="wire g" d="M278 560 H511 M649 560 H881"/>
+<rect x="328" y="496" width="110" height="38" rx="7" fill="#e1f4f4" stroke="#087988" stroke-width="2"/>
+<rect x="722" y="496" width="110" height="38" rx="7" fill="#e1f4f4" stroke="#087988" stroke-width="2"/>
+<text class="pin" x="383" y="522" text-anchor="middle">330 Ом</text>
+<text class="pin" x="777" y="522" text-anchor="middle">330 Ом</text>
+<g style="font-size:22px;font-weight:700;fill:white">
+<text x="530" y="525" style="fill:white">1</text>
+<text x="530" y="570" style="fill:white">2</text>
+<text x="615" y="525" style="fill:white">4</text>
+<text x="615" y="570" style="fill:white">3</text>
+</g>
+<text class="sub" x="580" y="621" text-anchor="middle">Вид сверху. Точка отмечает вывод 1.</text>
+<text class="sub" x="1069" y="650" text-anchor="end">Кнопка корпуса остаётся на тех же двух контактах PWR_SW.</text>
+
+<text class="sub" x="51" y="714">Земля общая через БП ПК. F1 стоит только на ответвлении +5VSB к D1 Mini.</text>
+</svg>
