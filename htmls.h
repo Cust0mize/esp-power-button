@@ -58,6 +58,15 @@ details[open] summary{color:var(--text)}
 .modal-btns{display:flex;gap:10px}
 .modal-btns .btn{flex:1}
 .btn-red{background:var(--bad)}
+.ab-banner{display:none;background:var(--warn-bg);border:1px solid rgba(245,158,11,.35);border-radius:14px;padding:12px 14px;align-items:center;justify-content:space-between;gap:10px}
+.ab-banner.show{display:flex}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+.sw{position:relative;width:44px;height:25px;flex-shrink:0}
+.sw input{opacity:0;width:0;height:0}
+.sw span{position:absolute;inset:0;background:#31394d;border-radius:999px;cursor:pointer;transition:.18s}
+.sw span:before{content:"";position:absolute;left:3px;top:3px;width:19px;height:19px;border-radius:50%;background:#fff;transition:.18s}
+.sw input:checked+span{background:var(--ok)}
+.sw input:checked+span:before{transform:translateX(19px)}
 svg{width:18px;height:18px;flex-shrink:0}
 </style>
 </head>
@@ -91,11 +100,26 @@ svg{width:18px;height:18px;flex-shrink:0}
     </div>
   </section>
 
+  <div class="ab-banner" id="ab-banner">
+    <div>
+      <div style="font-weight:600;color:var(--warn);font-size:14px" id="ab-text">Авто-включение…</div>
+      <div class="sub">После подачи питания (если NAS офлайн)</div>
+    </div>
+    <button class="btn btn-ghost btn-sm" type="button" onclick="cancelAutoBoot()">Отменить</button>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <section class="card">
     <details id="diag">
-      <summary><span>Диагностика ESP и OTA</span><span>▾</span></summary>
+      <summary><span>Диагностика ESP и настройки</span><span>▾</span></summary>
+      <div class="toggle-row">
+        <div>
+          <div style="font-size:14px;font-weight:500">Авто-включение после сбоя света</div>
+          <div class="sub" id="ab-sub">Через 3 мин, если NAS офлайн</div>
+        </div>
+        <label class="sw"><input type="checkbox" id="ab-toggle" onchange="toggleAutoBoot(this.checked)"><span></span></label>
+      </div>
       <div class="kv">
         <span>Uptime ESP</span><span id="d-up">—</span>
         <span>Wi-Fi сигнал</span><span id="d-rssi">—</span>
@@ -171,6 +195,25 @@ function render() {
     detail.textContent = st.nasHost + ' не отвечает · ' + st.nasAgeSec + 'с назад';
   }
 
+  const abBanner = $('ab-banner');
+  $('ab-toggle').checked = !!st.autoBootEnabled;
+  const abLabels = {
+    idle: 'Через 3 мин после подачи света',
+    armed: 'Запущен обратный отсчёт',
+    fired: 'Сработало в этой сессии',
+    canceled: 'Отменено вручную',
+    online: 'Пропущено (NAS уже был онлайн)'
+  };
+  $('ab-sub').textContent = abLabels[st.autoBootState] || abLabels.idle;
+  if (st.autoBootState === 'armed') {
+    const m = Math.floor((st.autoBootRemainingSec || 0) / 60);
+    const s = String((st.autoBootRemainingSec || 0) % 60).padStart(2, '0');
+    $('ab-text').textContent = 'Авто-включение через ' + m + ':' + s;
+    abBanner.classList.add('show');
+  } else {
+    abBanner.classList.remove('show');
+  }
+
   const busy = !!st.pushActive;
   $('btn-short').disabled = busy;
   $('btn-long').disabled = busy;
@@ -199,8 +242,37 @@ async function refresh(manual) {
 
 function scheduleNext() {
   if (timer) clearTimeout(timer);
-  const fast = (st && st.pushActive) || Date.now() < fastUntil;
+  const fast = (st && (st.pushActive || st.autoBootState === 'armed')) || Date.now() < fastUntil;
   timer = setTimeout(() => refresh(false), fast ? 2000 : 10000);
+}
+
+async function toggleAutoBoot(enabled) {
+  try {
+    const r = await fetch('/api/autoboot?enabled=' + (enabled ? '1' : '0'), {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'espkvm' }
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    showToast(enabled ? 'Авто-включение включено' : 'Авто-включение отключено', 'ok');
+    refresh(false);
+  } catch (e) {
+    showToast('Ошибка: ' + e.message, 'bad');
+    refresh(false);
+  }
+}
+
+async function cancelAutoBoot() {
+  try {
+    const r = await fetch('/api/autoboot?cancel=1', {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'espkvm' }
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    showToast('Авто-включение отменено', 'warn');
+    refresh(false);
+  } catch (e) {
+    showToast('Ошибка: ' + e.message, 'bad');
+  }
 }
 
 function askPush(mode) {

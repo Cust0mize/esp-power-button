@@ -11,6 +11,7 @@
 #include <ESP8266HTTPUpdateServer.h>
 #include <ESP8266mDNS.h>
 #include <ArduinoOTA.h>
+#include <EEPROM.h>
 #include "htmls.h"
 #include "secrets.h" // WIFI_SSID, WIFI_PASS, optional OTA_PASS, NAS_HOST, NAS_PORT
 
@@ -41,6 +42,10 @@ static const uint32_t NAS_POLL_IDLE_MS = 12000;
 static const uint32_t NAS_POLL_FAST_MS = 3000;
 static const uint32_t NAS_FAST_WINDOW_MS = 90000;
 static const uint16_t NAS_CONNECT_TIMEOUT_MS = 400;
+static const uint64_t AUTO_BOOT_DELAY_MS = 180000ULL; // 3 minutes after power loss
+static const uint64_t AUTO_BOOT_MIN_AFTER_WIFI_MS = 30000ULL;
+static const uint8_t EEPROM_MAGIC_0 = 0x45; // 'E'
+static const uint8_t EEPROM_MAGIC_1 = 0x50; // 'P'
 
 ESP8266WebServer server(80);
 ESP8266HTTPUpdateServer httpUpdater;
@@ -50,6 +55,18 @@ static bool pushActive = false;
 static uint64_t pushEndMs = 0;
 static uint32_t pushCount = 0;
 static char lastPushType[8] = "none";
+
+// Auto-boot after power loss state
+enum AutoBootState : uint8_t {
+  AUTOBOOT_IDLE = 0,
+  AUTOBOOT_ARMED = 1,
+  AUTOBOOT_FIRED = 2,
+  AUTOBOOT_CANCELED = 3,
+  AUTOBOOT_SKIPPED_ONLINE = 4
+};
+static bool autoBootEnabled = true;
+static AutoBootState autoBootState = AUTOBOOT_IDLE;
+static uint64_t autoBootAtMs = 0;
 
 // Cached NAS probe state
 static bool nasOnline = false;
@@ -115,6 +132,86 @@ static bool startPush(uint32_t durationMs, const char* kind) {
   return true;
 }
 
+static bool isNasConfigured() {
+#ifdef NAS_HOST
+  return NAS_HOST[0] != '\0';
+#else
+  return false;
+#endif
+}
+
+static const char* autoBootStateStr() {
+  switch (autoBootState) {
+    case AUTOBOOT_ARMED: return "armed";
+    case AUTOBOOT_FIRED: return "fired";
+    case AUTOBOOT_CANCELED: return "canceled";
+    case AUTOBOOT_SKIPPED_ONLINE: return "online";
+    default: return "idle";
+  }
+}
+
+static void loadAutoBootSetting() {
+  EEPROM.begin(8);
+  if (EEPROM.read(0) == EEPROM_MAGIC_0 && EEPROM.read(1) == EEPROM_MAGIC_1) {
+    autoBootEnabled = (EEPROM.read(2) != 0);
+  } else {
+    autoBootEnabled = true;
+  }
+}
+
+static void saveAutoBootSetting(bool enabled) {
+  if (autoBootEnabled == enabled &&
+      EEPROM.read(0) == EEPROM_MAGIC_0 && EEPROM.read(1) == EEPROM_MAGIC_1) {
+    return;
+  }
+  autoBootEnabled = enabled;
+  EEPROM.write(0, EEPROM_MAGIC_0);
+  EEPROM.write(1, EEPROM_MAGIC_1);
+  EEPROM.write(2, enabled ? 1 : 0);
+  EEPROM.commit();
+  if (!enabled && autoBootState == AUTOBOOT_ARMED) {
+    autoBootState = AUTOBOOT_CANCELED;
+  }
+}
+
+static void armAutoBootIfColdStart() {
+  if (!autoBootEnabled || !isNasConfigured()) {
+    return;
+  }
+  uint32_t rst = ESP.getResetInfoPtr()->reason;
+  if (rst == REASON_DEFAULT_RST || rst == REASON_EXT_SYS_RST) {
+    uint64_t now = nowMs();
+    uint64_t target = AUTO_BOOT_DELAY_MS;
+    if (target < now + AUTO_BOOT_MIN_AFTER_WIFI_MS) {
+      target = now + AUTO_BOOT_MIN_AFTER_WIFI_MS;
+    }
+    autoBootAtMs = target;
+    autoBootState = AUTOBOOT_ARMED;
+    TRACE("Auto-boot armed for %lu ms\n", (unsigned long)target);
+  }
+}
+
+static void handleAutoBootTick() {
+  if (autoBootState != AUTOBOOT_ARMED) {
+    return;
+  }
+  if (!autoBootEnabled) {
+    autoBootState = AUTOBOOT_CANCELED;
+    return;
+  }
+  if (nasHasChecked && nasOnline) {
+    autoBootState = AUTOBOOT_SKIPPED_ONLINE;
+    TRACE("Auto-boot skipped: NAS already online\n");
+    return;
+  }
+  if (WiFi.status() == WL_CONNECTED && nasHasChecked && !nasOnline && !pushActive && nowMs() >= autoBootAtMs) {
+    if (startPush(PUSH_SHORT_MS, "auto")) {
+      autoBootState = AUTOBOOT_FIRED;
+      TRACE("Auto-boot fired!\n");
+    }
+  }
+}
+
 static void handlePushTick() {
   if (pushActive && nowMs() >= pushEndMs) {
     releasePowerPin();
@@ -159,6 +256,8 @@ static void handleStatus() {
 
   uint32_t remMs = (pushActive && pushEndMs > now) ? (uint32_t)(pushEndMs - now) : 0;
   uint32_t nasAgeSec = nasHasChecked ? (uint32_t)((now - nasCheckedAtMs) / 1000ULL) : 0;
+  uint32_t abRemSec = (autoBootState == AUTOBOOT_ARMED && autoBootAtMs > now)
+      ? (uint32_t)((autoBootAtMs - now + 999ULL) / 1000ULL) : 0;
 
 #ifdef NAS_HOST
   const bool nasCfg = (NAS_HOST[0] != '\0');
@@ -168,7 +267,7 @@ static void handleStatus() {
   const char* nasHostStr = "";
 #endif
 
-  char json[512];
+  char json[640];
   snprintf(
       json, sizeof(json),
       "{\"chipId\":\"%06X\",\"uptime\":\"%s\",\"uptimeSec\":%lu,"
@@ -176,7 +275,8 @@ static void handleStatus() {
       "\"resetReason\":\"%s\",\"pushActive\":%s,\"pushRemainingMs\":%lu,"
       "\"pushCount\":%lu,\"lastPush\":\"%s\","
       "\"nasConfigured\":%s,\"nasHost\":\"%s\",\"nasPort\":%u,"
-      "\"nasChecked\":%s,\"nasOnline\":%s,\"nasLatencyMs\":%lu,\"nasAgeSec\":%lu}",
+      "\"nasChecked\":%s,\"nasOnline\":%s,\"nasLatencyMs\":%lu,\"nasAgeSec\":%lu,"
+      "\"autoBootEnabled\":%s,\"autoBootState\":\"%s\",\"autoBootRemainingSec\":%lu}",
       (unsigned int)ESP.getChipId(),
       up,
       (unsigned long)(now / 1000ULL),
@@ -195,7 +295,10 @@ static void handleStatus() {
       nasHasChecked ? "true" : "false",
       nasOnline ? "true" : "false",
       (unsigned long)nasLatencyMs,
-      (unsigned long)nasAgeSec);
+      (unsigned long)nasAgeSec,
+      autoBootEnabled ? "true" : "false",
+      autoBootStateStr(),
+      (unsigned long)abRemSec);
 
   setNoCacheHeaders();
   server.send(200, F("application/json"), json);
@@ -229,6 +332,42 @@ static void handlePush() {
 
   if (!started) {
     server.send(409, F("text/plain"), F("Busy"));
+    return;
+  }
+  if (autoBootState == AUTOBOOT_ARMED) {
+    autoBootState = AUTOBOOT_CANCELED;
+  }
+  server.send(200, F("text/plain"), F("OK"));
+}
+
+static void handleAutoBootApi() {
+  setNoCacheHeaders();
+  if (!isCsrfSafePost()) {
+    server.send(403, F("text/plain"), F("Forbidden"));
+    return;
+  }
+  bool handled = false;
+  if (server.hasArg(F("cancel")) && server.arg(F("cancel")) == F("1")) {
+    if (autoBootState == AUTOBOOT_ARMED) {
+      autoBootState = AUTOBOOT_CANCELED;
+    }
+    handled = true;
+  }
+  if (server.hasArg(F("enabled"))) {
+    String val = server.arg(F("enabled"));
+    if (val == F("1") || val == F("true")) {
+      saveAutoBootSetting(true);
+      handled = true;
+    } else if (val == F("0") || val == F("false")) {
+      saveAutoBootSetting(false);
+      handled = true;
+    } else {
+      server.send(422, F("text/plain"), F("Bad param"));
+      return;
+    }
+  }
+  if (!handled) {
+    server.send(422, F("text/plain"), F("Bad param"));
     return;
   }
   server.send(200, F("text/plain"), F("OK"));
@@ -395,6 +534,7 @@ static void setup_web_server() {
   server.on(F("/"), HTTP_GET, handleRoot);
   server.on(F("/hz"), HTTP_GET, handleHZ);
   server.on(F("/api/status"), HTTP_GET, handleStatus);
+  server.on(F("/api/autoboot"), HTTP_POST, handleAutoBootApi);
   server.on(F("/power"), HTTP_POST, handlePush);
   server.onNotFound(handleNotFound);
 
@@ -409,7 +549,9 @@ static void setup_web_server() {
 
 void setup() {
   setup_io();
+  loadAutoBootSetting();
   setup_wifi();
+  armAutoBootIfColdStart();
   setup_ota();
   setup_mdns();
   setup_web_server();
@@ -422,6 +564,7 @@ void loop() {
   server.handleClient();
   checkWifiHealth();
   pollNasStatus();
+  handleAutoBootTick();
 
   if (!pushActive) {
     delay(5);
